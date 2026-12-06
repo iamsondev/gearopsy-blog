@@ -1,0 +1,19 @@
+{
+  "name": "gearopsy-blog",
+  "private": true,
+  "packageManager": "pnpm@9.15.0",
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "db:generate": "pnpm --filter @repo/db db:generate",
+    "db:migrate": "pnpm --filter @repo/db db:migrate",
+    "db:studio": "pnpm --filter @repo/db db:studio",
+    "db:seed": "pnpm --filter @repo/db db:seed"
+  },
+  "devDependencies": {
+    "turbo": "2.4.0",
+    "typescript": "^5.7.3"
+  }
+}
