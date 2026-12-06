@@ -1,0 +1,86 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { prisma } from "@repo/db";
+import { PaginationNav } from "@/components/public/pagination-nav";
+import { PostCard } from "@/components/public/post-card";
+import { getPostsByTag } from "@/lib/posts";
+import { getCanonicalUrl } from "@/lib/site";
+
+export const revalidate = 3600;
+
+interface TagPageProps {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ page?: string }>;
+}
+
+export async function generateStaticParams(): Promise<{ slug: string }[]> {
+  return prisma.tag.findMany({ select: { slug: true } });
+}
+
+export async function generateMetadata({
+  params,
+}: TagPageProps): Promise<Metadata> {
+  const { slug } = await params;
+  const tag = await prisma.tag.findUnique({
+    where: { slug },
+    select: { name: true },
+  });
+
+  if (!tag) return { title: "Tag Not Found" };
+
+  return {
+    title: `${tag.name} Guides`,
+    description: `Research-based articles tagged with ${tag.name} on Gearopsy.`,
+    alternates: {
+      canonical: getCanonicalUrl(`/tag/${slug}`),
+    },
+  };
+}
+
+export default async function TagPage({ params, searchParams }: TagPageProps) {
+  const { slug } = await params;
+  const { page: pageParam } = await searchParams;
+  const page = Math.max(1, Number(pageParam) || 1);
+
+  const tag = await prisma.tag.findUnique({
+    where: { slug },
+    select: { name: true },
+  });
+
+  if (!tag) {
+    notFound();
+  }
+
+  const { posts, totalPages } = await getPostsByTag(slug, page, 12);
+
+  return (
+    <main className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+      <header className="mb-10 space-y-2 border-b pb-6">
+        <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
+          #{tag.name}
+        </h1>
+        <p className="text-muted-foreground">
+          Articles tagged with {tag.name}.
+        </p>
+      </header>
+
+      {posts.length === 0 ? (
+        <p className="text-muted-foreground">
+          No published articles with this tag yet.
+        </p>
+      ) : (
+        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          {posts.map((post) => (
+            <PostCard key={post.id} post={post} />
+          ))}
+        </div>
+      )}
+
+      <PaginationNav
+        basePath={`/tag/${slug}`}
+        page={page}
+        totalPages={totalPages}
+      />
+    </main>
+  );
+}
