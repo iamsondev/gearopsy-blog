@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PostStatus, PostType, prisma } from "@repo/db";
 import { ArrowRight } from "lucide-react";
 import { JsonLd } from "@/components/json-ld";
-import { FadeIn } from "@/components/motion";
+import { NewsletterForm } from "@/components/public/newsletter-form";
 import { PostCard } from "@/components/public/post-card";
+import { SectionHeader } from "@/components/public/section-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { getPostsByCategory, getPublishedPosts } from "@/lib/posts";
+import { getPublishedPosts, type PublicPost } from "@/lib/posts";
 import { getCanonicalUrl, siteConfig } from "@/lib/site";
 
 export const revalidate = 3600;
@@ -20,13 +22,63 @@ export const metadata: Metadata = {
 };
 
 export default async function HomePage() {
-  const [{ posts }, smartHome, charging] = await Promise.all([
-    getPublishedPosts(1, 7),
-    getPostsByCategory("smart-home", 1, 3),
-    getPostsByCategory("charging-accessories", 1, 3),
+  const now = new Date();
+  const [{ posts: allRecent }, categories] = await Promise.all([
+    getPublishedPosts(1, 24),
+    prisma.category.findMany({
+      where: {
+        posts: {
+          some: {
+            status: PostStatus.PUBLISHED,
+            publishedAt: { lte: now },
+          },
+        },
+      },
+      orderBy: { name: "asc" },
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        description: true,
+        _count: {
+          select: {
+            posts: {
+              where: {
+                status: PostStatus.PUBLISHED,
+                publishedAt: { lte: now },
+              },
+            },
+          },
+        },
+      },
+    }),
   ]);
 
-  const [featuredPost, ...latestPosts] = posts;
+  const seenIds = new Set<string>();
+  const takeUnique = (list: PublicPost[], limit: number): PublicPost[] => {
+    const picked: PublicPost[] = [];
+    for (const post of list) {
+      if (seenIds.has(post.id)) continue;
+      seenIds.add(post.id);
+      picked.push(post);
+      if (picked.length >= limit) break;
+    }
+    return picked;
+  };
+
+  const featuredPost = allRecent.find((p) => p.featured);
+  const leadStory = featuredPost
+    ? (seenIds.add(featuredPost.id), featuredPost)
+    : takeUnique(allRecent, 1)[0];
+  const latestArticles = takeUnique(allRecent, 3);
+  const buyingGuides = takeUnique(
+    allRecent.filter((p) => p.type === PostType.BUYING_GUIDE),
+    3
+  );
+  const comparisons = takeUnique(
+    allRecent.filter((p) => p.type === PostType.COMPARISON),
+    3
+  );
 
   return (
     <>
@@ -53,159 +105,137 @@ export default async function HomePage() {
           ],
         }}
       />
-      <main className="mx-auto max-w-6xl space-y-16 px-4 py-12 sm:px-6">
-      {/* Hero */}
-      <FadeIn>
-        <section className="space-y-4 border-b pb-12">
-        <Badge variant="outline" className="text-blue-600 dark:text-blue-400">
-          {siteConfig.name}
-        </Badge>
-        <h1 className="text-4xl font-bold tracking-tight text-slate-900 dark:text-slate-50 sm:text-5xl">
-          {siteConfig.tagline}
-        </h1>
-        <p className="max-w-2xl text-lg text-muted-foreground">
-          Practical, research-backed advice to help you choose smarter tech.
-        </p>
-        <div className="flex flex-wrap gap-3 pt-2">
-          <Button asChild>
-            <Link href="/blog">
-              Browse All Guides
-              <ArrowRight className="ml-1.5 h-4 w-4" />
-            </Link>
-          </Button>
-          <Button asChild variant="outline">
-            <Link href="/about">How We Research</Link>
-          </Button>
-        </div>
-      </section>
-      </FadeIn>
-
-      {/* Start Here */}
-      <section aria-labelledby="start-here-heading" className="space-y-4">
-        <h2
-          id="start-here-heading"
-          className="text-xl font-semibold tracking-tight"
-        >
-          Start Here
-        </h2>
-        <div className="grid gap-4 sm:grid-cols-3">
-          <Link
-            href="/category/smart-home"
-            className="rounded-lg border p-4 transition-colors hover:border-blue-600/50 hover:bg-muted/40"
-          >
-            <h3 className="font-semibold">Smart Home</h3>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Matter, Thread, smart plugs, and home automation basics.
-            </p>
-          </Link>
-          <Link
-            href="/category/charging-accessories"
-            className="rounded-lg border p-4 transition-colors hover:border-blue-600/50 hover:bg-muted/40"
-          >
-            <h3 className="font-semibold">Charging &amp; Accessories</h3>
-            <p className="mt-1 text-sm text-muted-foreground">
-              GaN chargers, USB-C PD wattage, Qi2, and MagSafe specs.
-            </p>
-          </Link>
-          <Link
-            href="/type/comparison"
-            className="rounded-lg border p-4 transition-colors hover:border-blue-600/50 hover:bg-muted/40"
-          >
-            <h3 className="font-semibold">Side-by-Side Comparisons</h3>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Clear spec tables and decision rules to pick the right gear.
-            </p>
-          </Link>
-        </div>
-      </section>
-
-      {/* Featured Post */}
-      {featuredPost && (
-        <section aria-labelledby="featured-heading" className="space-y-4">
-          <h2
-            id="featured-heading"
-            className="text-2xl font-bold tracking-tight"
-          >
-            Featured Guide
-          </h2>
-          <PostCard post={featuredPost} />
+      <main className="mx-auto max-w-6xl space-y-14 px-4 py-10 sm:px-6 sm:py-12">
+        {/* Hero */}
+        <section className="space-y-4 border-b pb-10">
+          <Badge variant="outline" className="text-primary">
+            {siteConfig.name}
+          </Badge>
+          <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">
+            {siteConfig.tagline}
+          </h1>
+          <p className="max-w-2xl text-lg text-muted-foreground">
+            Practical, research-backed advice to help you choose smarter tech.
+          </p>
+          <div className="flex flex-wrap gap-3 pt-2">
+            <Button asChild>
+              <Link href="/blog">
+                Browse All Guides
+                <ArrowRight className="ml-1.5 h-4 w-4" />
+              </Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href="/about">How We Research</Link>
+            </Button>
+          </div>
         </section>
-      )}
 
-      {/* Latest Posts */}
-      {latestPosts.length > 0 && (
-        <section aria-labelledby="latest-heading" className="space-y-6">
-          <div className="flex items-center justify-between">
-            <h2
-              id="latest-heading"
-              className="text-2xl font-bold tracking-tight"
-            >
-              Latest Articles
-            </h2>
-            <Link
+        {/* Lead Story */}
+        {leadStory && (
+          <section aria-labelledby="lead-story-heading" className="space-y-5">
+            <SectionHeader
+              headingId="lead-story-heading"
+              title="Lead Story"
               href="/blog"
-              className="text-sm font-medium text-blue-600 hover:underline dark:text-blue-400"
-            >
-              View all
-            </Link>
-          </div>
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {latestPosts.map((post) => (
-              <PostCard key={post.id} post={post} />
-            ))}
-          </div>
-        </section>
-      )}
+              linkLabel="All articles"
+            />
+            <PostCard post={leadStory} />
+          </section>
+        )}
 
-      {/* Category Sections */}
-      {smartHome.posts.length > 0 && (
-        <section aria-labelledby="smarthome-heading" className="space-y-6">
-          <div className="flex items-center justify-between">
-            <h2
-              id="smarthome-heading"
-              className="text-2xl font-bold tracking-tight"
-            >
-              Smart Home
-            </h2>
-            <Link
-              href="/category/smart-home"
-              className="text-sm font-medium text-blue-600 hover:underline dark:text-blue-400"
-            >
-              More Smart Home
-            </Link>
-          </div>
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {smartHome.posts.map((post) => (
-              <PostCard key={post.id} post={post} />
-            ))}
-          </div>
-        </section>
-      )}
+        {/* Category Entry Points */}
+        {categories.length > 0 && (
+          <section aria-labelledby="categories-heading" className="space-y-5">
+            <SectionHeader
+              headingId="categories-heading"
+              title="Explore by Category"
+            />
+            <div className="grid gap-4 sm:grid-cols-2">
+              {categories.map((cat) => (
+                <Link
+                  key={cat.id}
+                  href={`/category/${cat.slug}`}
+                  className="rounded-lg border p-5 transition-colors hover:border-primary/50 hover:bg-muted/40"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-lg font-semibold">{cat.name}</h3>
+                    <Badge variant="secondary">
+                      {cat._count.posts}{" "}
+                      {cat._count.posts === 1 ? "guide" : "guides"}
+                    </Badge>
+                  </div>
+                  {cat.description && (
+                    <p className="mt-2 text-sm text-muted-foreground">
+                      {cat.description}
+                    </p>
+                  )}
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
 
-      {charging.posts.length > 0 && (
-        <section aria-labelledby="charging-heading" className="space-y-6">
-          <div className="flex items-center justify-between">
-            <h2
-              id="charging-heading"
-              className="text-2xl font-bold tracking-tight"
-            >
-              Charging &amp; Accessories
+        {/* Latest Articles */}
+        {latestArticles.length > 0 && (
+          <section aria-labelledby="latest-heading" className="space-y-5">
+            <SectionHeader
+              headingId="latest-heading"
+              title="Latest Articles"
+              href="/blog"
+            />
+            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {latestArticles.map((post) => (
+                <PostCard key={post.id} post={post} />
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Buying Guides */}
+        {buyingGuides.length > 0 && (
+          <section aria-labelledby="guides-heading" className="space-y-5">
+            <SectionHeader
+              headingId="guides-heading"
+              title="Buying Guides"
+              href="/type/buying-guide"
+            />
+            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {buyingGuides.map((post) => (
+                <PostCard key={post.id} post={post} />
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Comparisons */}
+        {comparisons.length > 0 && (
+          <section aria-labelledby="comparisons-heading" className="space-y-5">
+            <SectionHeader
+              headingId="comparisons-heading"
+              title="Comparisons"
+              href="/type/comparison"
+            />
+            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {comparisons.map((post) => (
+                <PostCard key={post.id} post={post} />
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Newsletter */}
+        <section
+          aria-labelledby="newsletter-heading"
+          className="rounded-lg border bg-muted/30 p-6 sm:p-8"
+        >
+          <div className="mx-auto max-w-xl space-y-3">
+            <h2 id="newsletter-heading" className="text-xl font-bold">
+              Get new buying guides in your inbox
             </h2>
-            <Link
-              href="/category/charging-accessories"
-              className="text-sm font-medium text-blue-600 hover:underline dark:text-blue-400"
-            >
-              More Charging
-            </Link>
-          </div>
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {charging.posts.map((post) => (
-              <PostCard key={post.id} post={post} />
-            ))}
+            <NewsletterForm />
           </div>
         </section>
-      )}
-    </main>
+      </main>
     </>
   );
 }
