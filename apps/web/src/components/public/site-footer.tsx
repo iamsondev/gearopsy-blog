@@ -113,6 +113,15 @@ export function SiteFooter({ categories }: SiteFooterProps) {
           &copy; {year} {siteConfig.name}. All rights reserved.
         </div>
       </div>
+
+      <div
+        aria-hidden="true"
+        className="mx-auto max-w-6xl overflow-hidden px-4 pb-4 sm:px-6"
+      >
+        <p className="select-none text-center font-serif text-[clamp(3.5rem,17vw,13rem)] font-black leading-none tracking-tighter text-slate-900/10 dark:text-slate-50/10">
+          {siteConfig.name}
+        </p>
+      </div>
     </footer>
   );
 }
