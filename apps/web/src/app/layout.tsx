@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
-import Script from "next/script";
+import { Inter, Newsreader } from "next/font/google";
 import { Toaster } from "sonner";
-import { MotionProvider } from "@/components/motion";
 import { ThemeProvider } from "@/components/theme-provider";
 import { siteConfig } from "@/lib/site";
 import "./globals.css";
@@ -13,7 +11,12 @@ const inter = Inter({
   variable: "--font-inter",
 });
 
-const gaId = process.env.NEXT_PUBLIC_GA_ID?.trim();
+const newsreader = Newsreader({
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-serif-display",
+});
+
 const gscVerification = process.env.NEXT_PUBLIC_GSC_VERIFICATION?.trim();
 
 export const metadata: Metadata = {
@@ -45,31 +48,19 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={inter.variable} suppressHydrationWarning>
+    <html
+      lang="en"
+      className={`${inter.variable} ${newsreader.variable}`}
+      suppressHydrationWarning
+    >
       <head>
         <link rel="preconnect" href="https://res.cloudinary.com" />
       </head>
       <body className="min-h-screen font-sans antialiased">
         <ThemeProvider>
-          <MotionProvider>
-            {children}
-            <Toaster richColors position="bottom-right" />
-          </MotionProvider>
+          {children}
+          <Toaster richColors position="bottom-right" />
         </ThemeProvider>
-        {gaId && (
-          <>
-            <Script
-              src={`https://www.googletagmanager.com/gtag/js?id=${gaId}`}
-              strategy="afterInteractive"
-            />
-            <Script id="ga4-init" strategy="afterInteractive">
-              {`window.dataLayer = window.dataLayer || [];
-function gtag(){dataLayer.push(arguments);}
-gtag('js', new Date());
-gtag('config', '${gaId}');`}
-            </Script>
-          </>
-        )}
       </body>
     </html>
   );

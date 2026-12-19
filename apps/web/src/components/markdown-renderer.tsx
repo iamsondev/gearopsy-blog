@@ -12,16 +12,7 @@ interface MarkdownRendererProps {
 
 export function MarkdownRenderer({ content, className }: MarkdownRendererProps) {
   return (
-    <div
-      className={cn(
-        "prose prose-neutral dark:prose-invert max-w-none",
-        "prose-headings:scroll-mt-24 prose-headings:font-semibold prose-headings:tracking-tight",
-        "prose-a:text-blue-600 dark:prose-a:text-blue-400 prose-a:underline prose-a:underline-offset-4",
-        "prose-blockquote:border-l-blue-600 prose-blockquote:bg-muted/40 prose-blockquote:py-1 prose-blockquote:px-4 prose-blockquote:rounded-r-md",
-        "prose-code:rounded prose-code:bg-muted prose-code:px-1.5 prose-code:py-0.5 prose-code:text-sm",
-        className
-      )}
-    >
+    <div className={cn("article-prose", className)}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         rehypePlugins={[
@@ -29,6 +20,22 @@ export function MarkdownRenderer({ content, className }: MarkdownRendererProps) 
           [rehypeAutolinkHeadings, { behavior: "wrap" }],
         ]}
         components={{
+          a({ href, children }) {
+            const isExternal =
+              typeof href === "string" &&
+              (href.startsWith("http://") || href.startsWith("https://"));
+
+            return (
+              <a
+                href={href}
+                {...(isExternal
+                  ? { target: "_blank", rel: "noopener noreferrer" }
+                  : {})}
+              >
+                {children}
+              </a>
+            );
+          },
           table({ children }) {
             return (
               <div className="my-6 w-full overflow-x-auto rounded-md border">
@@ -50,16 +57,30 @@ export function MarkdownRenderer({ content, className }: MarkdownRendererProps) 
           },
           img({ src, alt }) {
             if (!src || typeof src !== "string") return null;
+            const isCloudinaryOrLocal =
+              src.startsWith("/") ||
+              src.startsWith("https://res.cloudinary.com/");
+
             return (
               <figure className="my-6">
                 <div className="relative aspect-[16/9] w-full overflow-hidden rounded-lg border bg-muted">
-                  <Image
-                    src={src}
-                    alt={alt || "Article image"}
-                    fill
-                    sizes="(max-width: 768px) 100vw, 768px"
-                    className="object-cover"
-                  />
+                  {isCloudinaryOrLocal ? (
+                    <Image
+                      src={src}
+                      alt={alt || "Article image"}
+                      fill
+                      sizes="(max-width: 768px) 100vw, 768px"
+                      className="object-cover"
+                    />
+                  ) : (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img
+                      src={src}
+                      alt={alt || "Article image"}
+                      loading="lazy"
+                      className="h-full w-full object-cover"
+                    />
+                  )}
                 </div>
                 {alt && (
                   <figcaption className="mt-2 text-center text-xs text-muted-foreground">
