@@ -1,5 +1,50 @@
 import { prisma, PostStatus, PostType, type Prisma } from "@repo/db";
 
+const publicPostListSelect = {
+  id: true,
+  title: true,
+  slug: true,
+  excerpt: true,
+  coverImageUrl: true,
+  coverImageAlt: true,
+  ogImageUrl: true,
+  status: true,
+  type: true,
+  featured: true,
+  keyTakeaway: true,
+  seoTitle: true,
+  seoDescription: true,
+  publishedAt: true,
+  lastReviewedAt: true,
+  createdAt: true,
+  updatedAt: true,
+  readingTime: true,
+  categoryId: true,
+  authorId: true,
+  category: {
+    select: {
+      id: true,
+      name: true,
+      slug: true,
+    },
+  },
+  author: {
+    select: {
+      id: true,
+      name: true,
+      bio: true,
+      avatarUrl: true,
+    },
+  },
+  tags: {
+    select: {
+      id: true,
+      name: true,
+      slug: true,
+    },
+  },
+} satisfies Prisma.PostSelect;
+
 const publicPostInclude = {
   category: {
     select: {
@@ -26,6 +71,10 @@ const publicPostInclude = {
 } satisfies Prisma.PostInclude;
 
 export type PublicPost = Prisma.PostGetPayload<{
+  select: typeof publicPostListSelect;
+}>;
+
+export type PublicPostDetail = Prisma.PostGetPayload<{
   include: typeof publicPostInclude;
 }>;
 
@@ -63,7 +112,7 @@ export async function getPublishedPosts(
   const [posts, total] = await Promise.all([
     prisma.post.findMany({
       where,
-      include: publicPostInclude,
+      select: publicPostListSelect,
       orderBy: { publishedAt: "desc" },
       skip: (safePage - 1) * safeLimit,
       take: safeLimit,
@@ -80,7 +129,9 @@ export async function getPublishedPosts(
   };
 }
 
-export async function getPostBySlug(slug: string): Promise<PublicPost | null> {
+export async function getPostBySlug(
+  slug: string
+): Promise<PublicPostDetail | null> {
   return prisma.post.findFirst({
     where: {
       ...publishedWhere(),
@@ -107,7 +158,7 @@ export async function getPostsByCategory(
   const [posts, total] = await Promise.all([
     prisma.post.findMany({
       where,
-      include: publicPostInclude,
+      select: publicPostListSelect,
       orderBy: { publishedAt: "desc" },
       skip: (safePage - 1) * safeLimit,
       take: safeLimit,
@@ -143,7 +194,7 @@ export async function getPostsByTag(
   const [posts, total] = await Promise.all([
     prisma.post.findMany({
       where,
-      include: publicPostInclude,
+      select: publicPostListSelect,
       orderBy: { publishedAt: "desc" },
       skip: (safePage - 1) * safeLimit,
       take: safeLimit,
@@ -175,7 +226,7 @@ export async function getPostsByType(
   const [posts, total] = await Promise.all([
     prisma.post.findMany({
       where,
-      include: publicPostInclude,
+      select: publicPostListSelect,
       orderBy: { publishedAt: "desc" },
       skip: (safePage - 1) * safeLimit,
       take: safeLimit,
@@ -219,7 +270,7 @@ export async function getRelatedPosts(
           : []),
       ],
     },
-    include: publicPostInclude,
+    select: publicPostListSelect,
     orderBy: { publishedAt: "desc" },
     take: safeLimit,
   });

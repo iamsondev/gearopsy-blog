@@ -1,11 +1,18 @@
 import type { MetadataRoute } from "next";
+import { EntityStatus, prisma } from "@repo/db";
 import { getAllSlugsForSitemap } from "@/lib/posts";
 import { getCanonicalUrl } from "@/lib/site";
 
 export const revalidate = 3600;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const { posts, categories, tags } = await getAllSlugsForSitemap();
+  const [{ posts, categories, tags }, comparisons] = await Promise.all([
+    getAllSlugsForSitemap(),
+    prisma.comparison.findMany({
+      where: { status: EntityStatus.ACTIVE },
+      select: { slug: true, updatedAt: true },
+    }),
+  ]);
 
   const staticRoutes: MetadataRoute.Sitemap = [
     "",
@@ -16,6 +23,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "/privacy",
     "/terms",
     "/affiliate-disclosure",
+    "/type/buying-guide",
+    "/type/comparison",
+    "/type/analysis",
+    "/type/explainer",
   ].map((path) => ({
     url: getCanonicalUrl(path || "/"),
     changeFrequency: "weekly",
@@ -41,5 +52,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.5,
   }));
 
-  return [...staticRoutes, ...postRoutes, ...categoryRoutes, ...tagRoutes];
+  const comparisonRoutes: MetadataRoute.Sitemap = comparisons.map((comp) => ({
+    url: getCanonicalUrl(`/compare/${comp.slug}`),
+    lastModified: comp.updatedAt,
+    changeFrequency: "monthly",
+    priority: 0.7,
+  }));
+
+  return [
+    ...staticRoutes,
+    ...postRoutes,
+    ...categoryRoutes,
+    ...tagRoutes,
+    ...comparisonRoutes,
+  ];
 }

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { prisma } from "@repo/db";
+import { PostStatus, prisma } from "@repo/db";
 import { PaginationNav } from "@/components/public/pagination-nav";
 import { PostCard } from "@/components/public/post-card";
 import { getPostsByTag } from "@/lib/posts";
@@ -23,7 +23,19 @@ export async function generateMetadata({
   const { slug } = await params;
   const tag = await prisma.tag.findUnique({
     where: { slug },
-    select: { name: true },
+    select: {
+      name: true,
+      _count: {
+        select: {
+          posts: {
+            where: {
+              status: PostStatus.PUBLISHED,
+              publishedAt: { lte: new Date() },
+            },
+          },
+        },
+      },
+    },
   });
 
   if (!tag) return { title: "Tag Not Found" };
@@ -31,6 +43,9 @@ export async function generateMetadata({
   return {
     title: `${tag.name} Guides`,
     description: `Research-based articles tagged with ${tag.name} on Gearopsy.`,
+    ...(tag._count.posts < 3
+      ? { robots: { index: false, follow: true } }
+      : {}),
     alternates: {
       canonical: getCanonicalUrl(`/tag/${slug}`),
     },
