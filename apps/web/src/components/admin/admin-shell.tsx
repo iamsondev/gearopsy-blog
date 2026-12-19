@@ -8,9 +8,13 @@ import {
   FolderTree,
   Image as ImageIcon,
   LayoutDashboard,
+  Link2,
   LogOut,
+  Mail,
   Menu,
   MessageSquare,
+  Package,
+  Store,
   Tag,
   X,
 } from "lucide-react";
@@ -27,10 +31,14 @@ interface AdminShellProps {
 const navItems = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
   { href: "/admin/posts", label: "Posts", icon: FileText },
+  { href: "/admin/products", label: "Products", icon: Package },
+  { href: "/admin/merchants", label: "Merchants", icon: Store },
+  { href: "/admin/affiliate-links", label: "Affiliate Links", icon: Link2 },
   { href: "/admin/categories", label: "Categories", icon: FolderTree },
   { href: "/admin/tags", label: "Tags", icon: Tag },
   { href: "/admin/media", label: "Media", icon: ImageIcon },
   { href: "/admin/messages", label: "Messages", icon: MessageSquare },
+  { href: "/admin/subscribers", label: "Subscribers", icon: Mail },
 ];
 
 export function AdminShell({
