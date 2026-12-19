@@ -13,7 +13,9 @@ import {
 export default async function AdminDashboardPage() {
   await requireAdminSession();
 
-  const [totalPosts, publishedPosts, draftPosts, recentPosts] =
+  const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+
+  const [totalPosts, publishedPosts, draftPosts, recentPosts, clickCounts, links] =
     await Promise.all([
       prisma.post.count(),
       prisma.post.count({ where: { status: PostStatus.PUBLISHED } }),
@@ -32,7 +34,24 @@ export default async function AdminDashboardPage() {
           },
         },
       }),
+      prisma.affiliateClick.groupBy({
+        by: ["linkId"],
+        where: { createdAt: { gte: thirtyDaysAgo } },
+        _count: { id: true },
+        orderBy: { _count: { id: "desc" } },
+        take: 10,
+      }),
+      prisma.affiliateLink.findMany({
+        select: {
+          id: true,
+          label: true,
+          product: { select: { brand: true, name: true } },
+          merchant: { select: { name: true } },
+        },
+      }),
     ]);
+
+  const linkMap = new Map(links.map((l) => [l.id, l]));
 
   return (
     <div className="space-y-6">
@@ -108,6 +127,41 @@ export default async function AdminDashboardPage() {
                   </Badge>
                 </div>
               ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Affiliate Clicks (Last 30 Days)</CardTitle>
+          <CardDescription>
+            Anonymous click counts per affiliate link.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {clickCounts.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              No clicks recorded in the last 30 days.
+            </p>
+          ) : (
+            <div className="divide-y">
+              {clickCounts.map((row) => {
+                const link = linkMap.get(row.linkId);
+                return (
+                  <div
+                    key={row.linkId}
+                    className="flex items-center justify-between gap-4 py-2.5 first:pt-0 last:pb-0 text-sm"
+                  >
+                    <span className="truncate">
+                      {link
+                        ? `${link.product.brand} ${link.product.name} (${link.merchant.name})`
+                        : row.linkId}
+                    </span>
+                    <Badge variant="secondary">{row._count.id} clicks</Badge>
+                  </div>
+                );
+              })}
             </div>
           )}
         </CardContent>
