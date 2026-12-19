@@ -8,6 +8,10 @@ import { JsonLd } from "@/components/json-ld";
 import { MarkdownRenderer } from "@/components/markdown-renderer";
 import { AffiliateDisclosure } from "@/components/public/affiliate-disclosure";
 import { PostCard } from "@/components/public/post-card";
+import {
+  ProductCard,
+  type PublicProductData,
+} from "@/components/public/product-card";
 import { ReadingProgress } from "@/components/public/reading-progress";
 import { ShareButtons } from "@/components/public/share-buttons";
 import { TableOfContents } from "@/components/public/table-of-contents";
@@ -50,6 +54,11 @@ export async function generateMetadata({
   const title = post.seoTitle || post.title;
   const description = post.seoDescription || post.excerpt;
   const url = getCanonicalUrl(`/blog/${post.slug}`);
+  const ogImage =
+    post.ogImageUrl ||
+    post.coverImageUrl ||
+    getCanonicalUrl(`/blog/${post.slug}/opengraph-image`);
+  const modifiedDate = post.lastReviewedAt ?? post.publishedAt ?? post.updatedAt;
 
   return {
     title,
@@ -62,17 +71,19 @@ export async function generateMetadata({
       description,
       siteName: siteConfig.name,
       publishedTime: post.publishedAt?.toISOString(),
-      modifiedTime: post.updatedAt.toISOString(),
-      ...(post.coverImageUrl
-        ? {
-            images: [
-              {
-                url: post.coverImageUrl,
-                alt: post.coverImageAlt || post.title,
-              },
-            ],
-          }
-        : {}),
+      modifiedTime: modifiedDate.toISOString(),
+      images: [
+        {
+          url: ogImage,
+          alt: post.coverImageAlt || post.title,
+        },
+      ],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: [ogImage],
     },
   };
 }
@@ -90,7 +101,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
     ? (post.faq as unknown as FaqItem[])
     : [];
 
-  const [relatedPosts, prevPost, nextPost] = await Promise.all([
+  const [relatedPosts, prevPost, nextPost, postProducts] = await Promise.all([
     getRelatedPosts(
       post.id,
       post.categoryId,
@@ -117,6 +128,21 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
           select: { title: true, slug: true },
         })
       : null,
+    prisma.postProduct.findMany({
+      where: { postId: post.id },
+      orderBy: { position: "asc" },
+      include: {
+        product: {
+          include: {
+            affiliateLinks: {
+              include: {
+                merchant: { select: { name: true } },
+              },
+            },
+          },
+        },
+      },
+    }),
   ]);
 
   const publishedDate = post.publishedAt
@@ -127,7 +153,8 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
       })
     : null;
 
-  const updatedDate = post.updatedAt.toLocaleDateString("en-US", {
+  const modifiedDate = post.lastReviewedAt ?? post.publishedAt ?? post.updatedAt;
+  const updatedDate = modifiedDate.toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
     year: "numeric",
@@ -145,8 +172,12 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
               description: post.seoDescription || post.excerpt,
               url: canonicalUrl,
               datePublished: post.publishedAt?.toISOString(),
-              dateModified: post.updatedAt.toISOString(),
-              ...(post.coverImageUrl ? { image: [post.coverImageUrl] } : {}),
+              dateModified: modifiedDate.toISOString(),
+              image: [
+                post.ogImageUrl ||
+                  post.coverImageUrl ||
+                  getCanonicalUrl(`/blog/${post.slug}/opengraph-image`),
+              ],
               author: {
                 "@type": "Person",
                 name: post.author.name,
@@ -301,6 +332,30 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
             <div data-article-body>
               <MarkdownRenderer content={post.content} />
             </div>
+
+            {/* Products in this article */}
+            {postProducts.length > 0 && (
+              <section
+                aria-labelledby="products-in-article-heading"
+                className="space-y-6 border-t pt-8"
+              >
+                <h2
+                  id="products-in-article-heading"
+                  className="text-2xl font-bold tracking-tight"
+                >
+                  Products in this article
+                </h2>
+                <div className="space-y-6">
+                  {postProducts.map((pp) => (
+                    <ProductCard
+                      key={pp.id}
+                      product={pp.product as unknown as PublicProductData}
+                      postId={post.id}
+                    />
+                  ))}
+                </div>
+              </section>
+            )}
 
             {/* Tags */}
             {post.tags.length > 0 && (
