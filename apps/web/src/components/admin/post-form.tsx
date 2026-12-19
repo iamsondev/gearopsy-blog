@@ -10,6 +10,7 @@ import { Eye, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   createPostAction,
+  markPostReviewedAction,
   updatePostAction,
 } from "@/app/(admin)/admin/actions/posts";
 import { createTagAction } from "@/app/(admin)/admin/actions/taxonomy";
@@ -68,6 +69,8 @@ export function PostForm({
       content: initialValues?.content ?? "",
       coverImageUrl: initialValues?.coverImageUrl ?? "",
       coverImageAlt: initialValues?.coverImageAlt ?? "",
+      ogImageUrl: initialValues?.ogImageUrl ?? "",
+      featured: initialValues?.featured ?? false,
       status: initialValues?.status ?? PostStatus.DRAFT,
       type: initialValues?.type ?? PostType.ANALYSIS,
       keyTakeaway: initialValues?.keyTakeaway ?? "",
@@ -189,12 +192,30 @@ export function PostForm({
           </div>
           <div className="flex items-center gap-2">
             {mode === "edit" && postId && (
-              <Button asChild variant="outline" size="sm">
-                <Link href={`/admin/preview/${postId}`}>
-                  <Eye className="mr-1.5 h-4 w-4" />
-                  Preview
-                </Link>
-              </Button>
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={async () => {
+                    const res = await markPostReviewedAction(postId);
+                    if (!res.success) {
+                      toast.error(res.error || "Failed to mark as reviewed.");
+                      return;
+                    }
+                    toast.success("Marked as reviewed today.");
+                    router.refresh();
+                  }}
+                >
+                  Mark as reviewed
+                </Button>
+                <Button asChild variant="outline" size="sm">
+                  <Link href={`/admin/preview/${postId}`}>
+                    <Eye className="mr-1.5 h-4 w-4" />
+                    Preview
+                  </Link>
+                </Button>
+              </>
             )}
             <Button type="submit" disabled={form.formState.isSubmitting}>
               {form.formState.isSubmitting ? "Saving..." : "Save Post"}
@@ -509,6 +530,26 @@ export function PostForm({
                     </FormItem>
                   )}
                 />
+
+                <FormField
+                  control={form.control}
+                  name="featured"
+                  render={({ field }) => (
+                    <FormItem className="flex items-center gap-2 space-y-0 pt-1">
+                      <FormControl>
+                        <input
+                          type="checkbox"
+                          checked={field.value}
+                          onChange={(e) => field.onChange(e.target.checked)}
+                          className="h-4 w-4 rounded border"
+                        />
+                      </FormControl>
+                      <FormLabel className="font-normal">
+                        Featured (Lead Story on Home)
+                      </FormLabel>
+                    </FormItem>
+                  )}
+                />
               </CardContent>
             </Card>
 
@@ -662,6 +703,19 @@ export function PostForm({
                       </div>
                       <FormControl>
                         <Textarea rows={3} {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="ogImageUrl"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Custom OG Image URL (optional)</FormLabel>
+                      <FormControl>
+                        <Input {...field} placeholder="https://res.cloudinary.com/..." />
                       </FormControl>
                       <FormMessage />
                     </FormItem>

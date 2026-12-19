@@ -45,6 +45,8 @@ export default async function EditPostPage({ params }: EditPostPageProps) {
         content: post.content,
         coverImageUrl: post.coverImageUrl ?? "",
         coverImageAlt: post.coverImageAlt ?? "",
+        ogImageUrl: post.ogImageUrl ?? "",
+        featured: post.featured,
         status: post.status,
         type: post.type,
         keyTakeaway: post.keyTakeaway,

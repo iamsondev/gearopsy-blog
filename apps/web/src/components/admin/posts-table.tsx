@@ -43,6 +43,7 @@ export interface AdminPostRow {
   slug: string;
   status: PostStatus;
   type: PostType;
+  publishedAt: string | null;
   updatedAt: string;
   categoryName: string;
 }
@@ -136,15 +137,21 @@ export function PostsTable({ posts }: PostsTableProps) {
                     {post.type.replace("_", " ")}
                   </TableCell>
                   <TableCell>
-                    <Badge
-                      variant={
-                        post.status === PostStatus.PUBLISHED
-                          ? "default"
-                          : "secondary"
-                      }
-                    >
-                      {post.status}
-                    </Badge>
+                    {post.status === PostStatus.PUBLISHED &&
+                    post.publishedAt &&
+                    new Date(post.publishedAt) > new Date() ? (
+                      <Badge variant="outline">Scheduled</Badge>
+                    ) : (
+                      <Badge
+                        variant={
+                          post.status === PostStatus.PUBLISHED
+                            ? "default"
+                            : "secondary"
+                        }
+                      >
+                        {post.status}
+                      </Badge>
+                    )}
                   </TableCell>
                   <TableCell className="text-xs text-muted-foreground">
                     {new Date(post.updatedAt).toLocaleDateString("en-US", {

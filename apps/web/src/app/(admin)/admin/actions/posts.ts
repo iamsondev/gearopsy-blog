@@ -71,6 +71,8 @@ export async function createPostAction(
       content: data.content,
       coverImageUrl: data.coverImageUrl || null,
       coverImageAlt: data.coverImageAlt || null,
+      ogImageUrl: data.ogImageUrl || null,
+      featured: data.featured,
       status: data.status,
       type: data.type,
       keyTakeaway: data.keyTakeaway,
@@ -142,6 +144,8 @@ export async function updatePostAction(
       content: data.content,
       coverImageUrl: data.coverImageUrl || null,
       coverImageAlt: data.coverImageAlt || null,
+      ogImageUrl: data.ogImageUrl || null,
+      featured: data.featured,
       status: data.status,
       type: data.type,
       keyTakeaway: data.keyTakeaway,
@@ -289,4 +293,36 @@ export async function togglePublishPostAction(
   );
 
   return { success: true, data: { status: nextStatus } };
+}
+
+export async function markPostReviewedAction(
+  id: string
+): Promise<ActionResult> {
+  await requireAdminSession();
+
+  const existing = await prisma.post.findUnique({
+    where: { id },
+    select: {
+      slug: true,
+      category: { select: { slug: true } },
+      tags: { select: { slug: true } },
+    },
+  });
+
+  if (!existing) {
+    return { success: false, error: "Post not found." };
+  }
+
+  await prisma.post.update({
+    where: { id },
+    data: { lastReviewedAt: new Date() },
+  });
+
+  revalidateBlogPaths(
+    existing.slug,
+    existing.category.slug,
+    existing.tags.map((t) => t.slug)
+  );
+
+  return { success: true };
 }

@@ -61,6 +61,7 @@ export default async function AdminPostsPage({
         slug: true,
         status: true,
         type: true,
+        publishedAt: true,
         updatedAt: true,
         category: { select: { name: true } },
       },
@@ -150,6 +151,7 @@ export default async function AdminPostsPage({
           slug: p.slug,
           status: p.status,
           type: p.type,
+          publishedAt: p.publishedAt ? p.publishedAt.toISOString() : null,
           updatedAt: p.updatedAt.toISOString(),
           categoryName: p.category.name,
         }))}

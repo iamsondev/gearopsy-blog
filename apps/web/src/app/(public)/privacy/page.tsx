@@ -15,7 +15,8 @@ export default function PrivacyPage() {
       <p className="text-sm leading-relaxed text-muted-foreground">
         {siteConfig.name} respects your privacy. We collect only the information
         you voluntarily submit through our contact form (name, email address,
-        and message) to respond to your inquiry.
+        and message) or our newsletter signup (email address). You can
+        unsubscribe from the newsletter at any time using the unsubscribe link.
       </p>
       <h2 className="text-xl font-semibold">Analytics &amp; Cookies</h2>
       <p className="text-sm leading-relaxed text-muted-foreground">
