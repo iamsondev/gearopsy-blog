@@ -1,15 +1,21 @@
-const DEFAULT_SITE_URL = "http://localhost:3000";
+function resolveSiteUrl(): string {
+  const explicit = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (explicit) {
+    return explicit.replace(/\/+$/, "");
+  }
 
-function normalizeSiteUrl(rawUrl: string | undefined): string {
-  const trimmed = rawUrl?.trim();
-  if (!trimmed) return DEFAULT_SITE_URL;
-  return trimmed.replace(/\/+$/, "");
+  const vercelProd = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
+  if (vercelProd) {
+    return `https://${vercelProd.replace(/^https?:\/\//, "").replace(/\/+$/, "")}`;
+  }
+
+  return "http://localhost:3000";
 }
 
 export const siteConfig = {
   name: process.env.NEXT_PUBLIC_SITE_NAME?.trim() || "Gearopsy",
   tagline: process.env.NEXT_PUBLIC_SITE_TAGLINE?.trim() || "Gear, decoded.",
-  url: normalizeSiteUrl(process.env.NEXT_PUBLIC_SITE_URL),
+  url: resolveSiteUrl(),
   description:
     process.env.NEXT_PUBLIC_SITE_DESCRIPTION?.trim() ||
     "Independent US tech buying advice on smart home gadgets, chargers, and everyday tech accessories.",

@@ -5,7 +5,13 @@ const prisma = new PrismaClient();
 
 async function main(): Promise<void> {
   const adminEmail = process.env.ADMIN_EMAIL?.trim() || "admin@gearopsy.com";
-  const adminPassword = process.env.ADMIN_PASSWORD?.trim() || "changeme123";
+  const adminPassword = process.env.ADMIN_PASSWORD?.trim();
+
+  if (!adminPassword || adminPassword.length < 12) {
+    throw new Error(
+      "ADMIN_PASSWORD environment variable is required and must be at least 12 characters long."
+    );
+  }
 
   const passwordHash = await bcrypt.hash(adminPassword, 12);
 
