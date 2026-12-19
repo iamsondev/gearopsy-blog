@@ -1,4 +1,5 @@
 import { PostStatus, prisma } from "@repo/db";
+import { BackToTop } from "@/components/public/back-to-top";
 import { CookieConsent } from "@/components/public/cookie-consent";
 import { SiteFooter } from "@/components/public/site-footer";
 import { SiteHeader } from "@/components/public/site-header";
@@ -33,6 +34,7 @@ export default async function PublicLayout({
       </div>
       <SiteFooter categories={categories} />
       <CookieConsent />
+      <BackToTop />
     </div>
   );
 }
