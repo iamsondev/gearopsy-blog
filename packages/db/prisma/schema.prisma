@@ -18,6 +18,28 @@ enum PostType {
   COMPARISON
   ANALYSIS
   EXPLAINER
+  REVIEW
+}
+
+enum EntityStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+enum Methodology {
+  RESEARCH
+  HANDS_ON
+}
+
+enum AffiliateLinkStatus {
+  ACTIVE
+  BROKEN
+  DISABLED
+}
+
+enum SubscriberStatus {
+  ACTIVE
+  UNSUBSCRIBED
 }
 
 model Post {
@@ -28,13 +50,17 @@ model Post {
   content        String     @db.Text
   coverImageUrl  String?
   coverImageAlt  String?
+  ogImageUrl     String?
   status         PostStatus @default(DRAFT)
   type           PostType   @default(ANALYSIS)
+  featured       Boolean    @default(false)
   keyTakeaway    String     @db.Text
   faq            Json?
+  sources        Json?
   seoTitle       String?
   seoDescription String?
   publishedAt    DateTime?
+  lastReviewedAt DateTime?
   createdAt      DateTime   @default(now())
   updatedAt      DateTime   @updatedAt
   readingTime    Int        @default(1)
@@ -45,7 +71,9 @@ model Post {
   authorId String
   author   Author @relation(fields: [authorId], references: [id])
 
-  tags Tag[]
+  tags            Tag[]
+  postProducts    PostProduct[]
+  affiliateClicks AffiliateClick[]
 
   @@index([slug])
   @@index([status])
@@ -70,6 +98,8 @@ model Tag {
 model Author {
   id           String  @id @default(cuid())
   name         String
+  slug         String? @unique
+  role         String?
   bio          String? @db.Text
   avatarUrl    String?
   email        String  @unique
@@ -84,4 +114,129 @@ model ContactMessage {
   message   String   @db.Text
   createdAt DateTime @default(now())
   read      Boolean  @default(false)
+}
+
+model Merchant {
+  id        String          @id @default(cuid())
+  name      String
+  slug      String          @unique
+  domain    String
+  status    EntityStatus    @default(ACTIVE)
+  links     AffiliateLink[]
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+
+  @@index([slug])
+  @@index([status])
+}
+
+model Product {
+  id             String       @id @default(cuid())
+  name           String
+  slug           String       @unique
+  brand          String
+  imageUrl       String?
+  imageAlt       String?
+  summary        String       @db.Text
+  verdict        String?      @db.Text
+  specs          Json?
+  pros           String[]
+  cons           String[]
+  bestFor        String?
+  methodology    Methodology  @default(RESEARCH)
+  lastVerifiedAt DateTime?
+  status         EntityStatus @default(ACTIVE)
+
+  affiliateLinks  AffiliateLink[]
+  comparisonItems ComparisonItem[]
+  postProducts    PostProduct[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([slug])
+  @@index([status])
+}
+
+model AffiliateLink {
+  id              String              @id @default(cuid())
+  productId       String
+  product         Product             @relation(fields: [productId], references: [id], onDelete: Cascade)
+  merchantId      String
+  merchant        Merchant            @relation(fields: [merchantId], references: [id], onDelete: Restrict)
+  url             String
+  label           String
+  price           Decimal?            @db.Decimal(10, 2)
+  priceVerifiedAt DateTime?
+  status          AffiliateLinkStatus @default(DISABLED)
+  lastCheckedAt   DateTime?
+  clicks          AffiliateClick[]
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  @@index([productId])
+  @@index([merchantId])
+  @@index([status])
+}
+
+model AffiliateClick {
+  id        String        @id @default(cuid())
+  linkId    String
+  link      AffiliateLink @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  postId    String?
+  post      Post?         @relation(fields: [postId], references: [id], onDelete: SetNull)
+  createdAt DateTime      @default(now())
+
+  @@index([linkId])
+  @@index([postId])
+  @@index([createdAt])
+}
+
+model Comparison {
+  id          String           @id @default(cuid())
+  title       String
+  slug        String           @unique
+  description String?          @db.Text
+  status      EntityStatus     @default(ACTIVE)
+  items       ComparisonItem[]
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@index([slug])
+  @@index([status])
+}
+
+model ComparisonItem {
+  id           String     @id @default(cuid())
+  comparisonId String
+  comparison   Comparison @relation(fields: [comparisonId], references: [id], onDelete: Cascade)
+  productId    String
+  product      Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
+  position     Int        @default(0)
+  highlight    String?
+
+  @@unique([comparisonId, productId])
+  @@index([comparisonId])
+}
+
+model PostProduct {
+  id        String  @id @default(cuid())
+  postId    String
+  post      Post    @relation(fields: [postId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  position  Int     @default(0)
+
+  @@unique([postId, productId])
+  @@index([postId])
+}
+
+model NewsletterSubscriber {
+  id               String           @id @default(cuid())
+  email            String           @unique
+  status           SubscriberStatus @default(ACTIVE)
+  unsubscribeToken String           @unique
+  createdAt        DateTime         @default(now())
+
+  @@index([status])
 }

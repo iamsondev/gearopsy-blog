@@ -21,6 +21,8 @@ export const postFormSchema = z
     content: z.string().trim().min(20, "Content must be at least 20 characters."),
     coverImageUrl: z.string().trim().optional().or(z.literal("")),
     coverImageAlt: z.string().trim().optional().or(z.literal("")),
+    ogImageUrl: z.string().trim().optional().or(z.literal("")),
+    featured: z.boolean().default(false),
     status: z.nativeEnum(PostStatus),
     type: z.nativeEnum(PostType),
     keyTakeaway: z
