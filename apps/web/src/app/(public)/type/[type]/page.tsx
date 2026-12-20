@@ -42,16 +42,23 @@ export function generateStaticParams(): { type: string }[] {
 
 export async function generateMetadata({
   params,
+  searchParams,
 }: TypePageProps): Promise<Metadata> {
   const { type } = await params;
+  const { page: pageParam } = await searchParams;
+  const page = Math.max(1, Math.floor(Number(pageParam)) || 1);
+
   const info = TYPE_MAP[type];
   if (!info) return { title: "Not Found" };
 
   return {
-    title: info.label,
-    description: info.description,
+    title: page > 1 ? `${info.label} — Page ${page}` : info.label,
+    description:
+      page > 1 ? `${info.description} (Page ${page})` : info.description,
     alternates: {
-      canonical: getCanonicalUrl(`/type/${type}`),
+      canonical: getCanonicalUrl(
+        page > 1 ? `/type/${type}?page=${page}` : `/type/${type}`
+      ),
     },
   };
 }
@@ -64,8 +71,12 @@ export default async function TypePage({ params, searchParams }: TypePageProps) 
   }
 
   const { page: pageParam } = await searchParams;
-  const page = Math.max(1, Number(pageParam) || 1);
+  const page = Math.max(1, Math.floor(Number(pageParam)) || 1);
   const { posts, totalPages } = await getPostsByType(info.enumValue, page, 12);
+
+  if (page > totalPages) {
+    notFound();
+  }
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-12 sm:px-6">

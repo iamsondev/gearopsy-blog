@@ -14,7 +14,9 @@ import { getCanonicalUrl, siteConfig } from "@/lib/site";
 export const revalidate = 3600;
 
 export const metadata: Metadata = {
-  title: `${siteConfig.name} — ${siteConfig.tagline}`,
+  title: {
+    absolute: `${siteConfig.name} — ${siteConfig.tagline}`,
+  },
   description: siteConfig.description,
   alternates: {
     canonical: getCanonicalUrl("/"),
@@ -90,6 +92,7 @@ export default async function HomePage() {
               "@type": "Organization",
               name: siteConfig.name,
               url: siteConfig.url,
+              logo: getCanonicalUrl("/logo.svg"),
               description: siteConfig.description,
             },
             {

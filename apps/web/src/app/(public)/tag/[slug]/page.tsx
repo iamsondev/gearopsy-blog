@@ -19,8 +19,12 @@ export async function generateStaticParams(): Promise<{ slug: string }[]> {
 
 export async function generateMetadata({
   params,
+  searchParams,
 }: TagPageProps): Promise<Metadata> {
   const { slug } = await params;
+  const { page: pageParam } = await searchParams;
+  const page = Math.max(1, Math.floor(Number(pageParam)) || 1);
+
   const tag = await prisma.tag.findUnique({
     where: { slug },
     select: {
@@ -40,14 +44,18 @@ export async function generateMetadata({
 
   if (!tag) return { title: "Tag Not Found" };
 
+  const baseDescription = `Research-based articles tagged with ${tag.name} on Gearopsy.`;
+
   return {
-    title: `${tag.name} Guides`,
-    description: `Research-based articles tagged with ${tag.name} on Gearopsy.`,
+    title: page > 1 ? `${tag.name} Guides — Page ${page}` : `${tag.name} Guides`,
+    description: page > 1 ? `${baseDescription} (Page ${page})` : baseDescription,
     ...(tag._count.posts < 3
       ? { robots: { index: false, follow: true } }
       : {}),
     alternates: {
-      canonical: getCanonicalUrl(`/tag/${slug}`),
+      canonical: getCanonicalUrl(
+        page > 1 ? `/tag/${slug}?page=${page}` : `/tag/${slug}`
+      ),
     },
   };
 }
@@ -55,7 +63,7 @@ export async function generateMetadata({
 export default async function TagPage({ params, searchParams }: TagPageProps) {
   const { slug } = await params;
   const { page: pageParam } = await searchParams;
-  const page = Math.max(1, Number(pageParam) || 1);
+  const page = Math.max(1, Math.floor(Number(pageParam)) || 1);
 
   const tag = await prisma.tag.findUnique({
     where: { slug },
@@ -67,6 +75,10 @@ export default async function TagPage({ params, searchParams }: TagPageProps) {
   }
 
   const { posts, totalPages } = await getPostsByTag(slug, page, 12);
+
+  if (page > totalPages) {
+    notFound();
+  }
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-12 sm:px-6">

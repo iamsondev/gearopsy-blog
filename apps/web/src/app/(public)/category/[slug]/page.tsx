@@ -19,8 +19,12 @@ export async function generateStaticParams(): Promise<{ slug: string }[]> {
 
 export async function generateMetadata({
   params,
+  searchParams,
 }: CategoryPageProps): Promise<Metadata> {
   const { slug } = await params;
+  const { page: pageParam } = await searchParams;
+  const page = Math.max(1, Math.floor(Number(pageParam)) || 1);
+
   const category = await prisma.category.findUnique({
     where: { slug },
     select: { name: true, description: true },
@@ -28,12 +32,16 @@ export async function generateMetadata({
 
   if (!category) return { title: "Category Not Found" };
 
+  const baseDescription =
+    category.description || `Articles in ${category.name} on Gearopsy.`;
+
   return {
-    title: category.name,
-    description:
-      category.description || `Articles in ${category.name} on Gearopsy.`,
+    title: page > 1 ? `${category.name} — Page ${page}` : category.name,
+    description: page > 1 ? `${baseDescription} (Page ${page})` : baseDescription,
     alternates: {
-      canonical: getCanonicalUrl(`/category/${slug}`),
+      canonical: getCanonicalUrl(
+        page > 1 ? `/category/${slug}?page=${page}` : `/category/${slug}`
+      ),
     },
   };
 }
@@ -44,7 +52,7 @@ export default async function CategoryPage({
 }: CategoryPageProps) {
   const { slug } = await params;
   const { page: pageParam } = await searchParams;
-  const page = Math.max(1, Number(pageParam) || 1);
+  const page = Math.max(1, Math.floor(Number(pageParam)) || 1);
 
   const category = await prisma.category.findUnique({
     where: { slug },
@@ -56,6 +64,10 @@ export default async function CategoryPage({
   }
 
   const { posts, totalPages } = await getPostsByCategory(slug, page, 12);
+
+  if (page > totalPages) {
+    notFound();
+  }
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
