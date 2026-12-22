@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { prisma } from "@repo/db";
+import { PostStatus, prisma } from "@repo/db";
 import { PaginationNav } from "@/components/public/pagination-nav";
 import { PostCard } from "@/components/public/post-card";
 import { getPostsByCategory } from "@/lib/posts";
@@ -27,7 +27,20 @@ export async function generateMetadata({
 
   const category = await prisma.category.findUnique({
     where: { slug },
-    select: { name: true, description: true },
+    select: {
+      name: true,
+      description: true,
+      _count: {
+        select: {
+          posts: {
+            where: {
+              status: PostStatus.PUBLISHED,
+              publishedAt: { lte: new Date() },
+            },
+          },
+        },
+      },
+    },
   });
 
   if (!category) return { title: "Category Not Found" };
@@ -38,6 +51,9 @@ export async function generateMetadata({
   return {
     title: page > 1 ? `${category.name} — Page ${page}` : category.name,
     description: page > 1 ? `${baseDescription} (Page ${page})` : baseDescription,
+    ...(category._count.posts === 0
+      ? { robots: { index: false, follow: true } }
+      : {}),
     alternates: {
       canonical: getCanonicalUrl(
         page > 1 ? `/category/${slug}?page=${page}` : `/category/${slug}`

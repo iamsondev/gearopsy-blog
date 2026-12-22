@@ -28,27 +28,49 @@ async function main(): Promise<void> {
     },
   });
 
-  await prisma.category.upsert({
-    where: { slug: "smart-home" },
-    update: {},
-    create: {
+  const categories = [
+    {
+      name: "Charging & Power",
+      slug: "charging-power",
+      description:
+        "Research-based buying guides and spec comparisons on GaN chargers, USB-C PD cables, power banks, and wireless charging.",
+    },
+    {
       name: "Smart Home",
       slug: "smart-home",
       description:
-        "Research-based buying guides and explainers on Matter devices, smart plugs, thermostats, and home automation.",
+        "Research-based buying guides and explainers on Matter, Thread, smart plugs, lighting, security cameras, and thermostats.",
     },
-  });
-
-  await prisma.category.upsert({
-    where: { slug: "charging-accessories" },
-    update: {},
-    create: {
-      name: "Charging & Accessories",
-      slug: "charging-accessories",
+    {
+      name: "Computers & Accessories",
+      slug: "computers-accessories",
       description:
-        "Spec breakdowns and comparisons of GaN chargers, USB-C PD cables, power banks, and MagSafe accessories.",
+        "Buying advice on laptops, monitors, keyboards, mice, webcams, docking stations, and desk accessories.",
     },
-  });
+    {
+      name: "Mobile & Wearables",
+      slug: "mobile-wearables",
+      description:
+        "Research-backed guides on smartphones, tablets, smartwatches, fitness trackers, and mobile accessories.",
+    },
+    {
+      name: "Audio & Entertainment",
+      slug: "audio-entertainment",
+      description:
+        "Comparisons and buying guides for headphones, earbuds, Bluetooth speakers, TVs, and streaming devices.",
+    },
+  ];
+
+  for (const cat of categories) {
+    await prisma.category.upsert({
+      where: { slug: cat.slug },
+      update: {
+        name: cat.name,
+        description: cat.description,
+      },
+      create: cat,
+    });
+  }
 }
 
 main()
